@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PulseTimer — Sexy Timer</title>
+  <style>
+    :root{
+      --bg:#0b0b0b; --card:#0f0f12; --muted:#9aa0a6; --accent:#39f; --glass:rgba(255,255,255,0.06);
+      --radius:16px; --fw-nums:700;
+      --glass-blur:8px;
+      --ring-size:260px;
+    }
+    [data-theme='minimal']{ --bg:#f7f8fb; --card:#ffffff; --muted:#6b7280; --accent:#0f62fe; --glass:rgba(255,255,255,0.6); }
+    [data-theme='neon']{ --bg:#070912; --card:linear-gradient(135deg,#071018, #071226); --muted:#8df0ff; --accent:#7effc5; --glass:rgba(255,255,255,0.03);} 
+    [data-theme='retro']{ --bg:#000; --card:#060606; --muted:#6cff6c; --accent:#00ff00; --glass:rgba(0,0,0,0.2); --fw-nums:900; }
+    [data-theme='glass']{ --bg:linear-gradient(180deg,#0f1724 0%, #071029 100%); --card:rgba(255,255,255,0.06); --muted:#cbd5e1; --accent:#8b5cf6; --glass:rgba(255,255,255,0.06); }
+
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto; background:var(--bg); color:var(--muted); -webkit-font-smoothing:antialiased;}
+    .wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px}
+
+    .card{width:100%;max-width:980px;background:var(--card);border-radius:22px;padding:28px;box-shadow:0 10px 40px rgba(2,6,23,0.6);display:grid;grid-template-columns:1fr 360px;gap:20px;align-items:center}
+    @media (max-width:880px){.card{grid-template-columns:1fr;max-width:720px;padding:20px}}
+
+    /* Left area */
+    .left{display:flex;flex-direction:column;align-items:center}
+    .modes{display:flex;gap:10px;margin-bottom:16px}
+    .btn{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted);padding:8px 14px;border-radius:12px;cursor:pointer;font-weight:600}
+    .btn.primary{background:linear-gradient(90deg,var(--accent),#4fd1c5);color:#021; border:none}
+    .btn.ghost{background:transparent}
+
+    .display-wrap{display:flex;flex-direction:column;align-items:center;gap:10px}
+    .ring{width:var(--ring-size);height:var(--ring-size);display:grid;place-items:center;position:relative}
+    .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+    .time{font-variant-numeric:tabular-nums;font-size:64px;color:var(--muted);font-weight:var(--fw-nums);letter-spacing:2px}
+    [data-theme='retro'] .time{font-family: 'VT323', monospace; font-size:72px; color:var(--muted); text-shadow:0 0 12px rgba(0,255,0,0.12);}    
+    .sub{font-size:14px;color:var(--muted);opacity:0.9}
+
+    .controls{display:flex;gap:12px;margin-top:14px}
+    .small{padding:8px 10px;border-radius:10px}
+
+    /* Right area */
+    .right{padding:6px 10px}
+    .panel{background:rgba(255,255,255,0.03);padding:14px;border-radius:12px}
+    .section{margin-bottom:12px}
+    label{display:block;font-size:13px;margin-bottom:8px;color:var(--muted)}
+    input[type=number],select{width:100%;padding:10px;border-radius:10px;border:none;background:rgba(255,255,255,0.02);color:var(--muted)}
+
+    .preset-list{display:flex;flex-direction:column;gap:8px}
+    .preset{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:10px;background:rgba(255,255,255,0.02)}
+
+    .theme-row{display:flex;gap:8px;flex-wrap:wrap}
+    .chip{padding:8px 10px;border-radius:999px;background:rgba(255,255,255,0.02);cursor:pointer}
+
+    /* animations */
+    .pulse{animation:pulse 1.8s infinite}
+    @keyframes pulse{0%{transform:scale(1);filter:blur(0)}50%{transform:scale(1.02)}100%{transform:scale(1)}}
+
+    .flicker{animation:flicker 1.4s infinite}
+    @keyframes flicker{0%{opacity:1}50%{opacity:.86}100%{opacity:1}}
+
+    /* tiny footer */
+    .footer{font-size:12px;color:var(--muted);opacity:0.9;margin-top:10px;text-align:center}
+
+    /* progress ring stroke colors per theme */
+    [data-theme='neon'] .stroke{stroke:var(--accent);filter:drop-shadow(0 0 12px rgba(125,255,200,0.12))}
+    [data-theme='glass'] .stroke{stroke:var(--accent)}
+    [data-theme='minimal'] .stroke{stroke:var(--accent)}
+    [data-theme='retro'] .stroke{stroke:var(--accent)}
+
+    /* tiny helpers */
+    .muted{color:var(--muted);opacity:0.9}
+    .hidden{display:none}
+  </style>
+</head>
+<body data-theme="neon">
+  <div class="wrap">
+    <div class="card" role="application">
+      <div class="left">
+        <div style="width:100%;display:flex;justify-content:space-between;align-items:center">
+          <div class="modes" role="tablist" aria-label="timer modes">
+            <button class="btn mode-btn primary" data-mode="countdown">Countdown</button>
+            <button class="btn mode-btn" data-mode="stopwatch">Stopwatch</button>
+            <button class="btn mode-btn" data-mode="pomodoro">Pomodoro</button>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center">
+            <select id="speed" title="animation speed" aria-label="animation speed">
+              <option value="1">Normal</option>
+              <option value="0.6">Slow-mo</option>
+              <option value="1.6">Fast</option>
+            </select>
+            <div style="display:flex;gap:8px;align-items:center">
+              <button class="btn small" id="savePreset">Save</button>
+              <button class="btn small" id="toggleTheme">Theme</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="display-wrap" style="margin-top:14px">
+          <div class="ring" aria-hidden="false">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+              <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="3"></circle>
+              <circle class="stroke" cx="50" cy="50" r="44" fill="none" stroke-width="3" stroke-dasharray="276.46" stroke-dashoffset="0" stroke-linecap="round"></circle>
+            </svg>
+            <div style="position:absolute;display:flex;flex-direction:column;align-items:center">
+              <div class="time" id="time">00:00:00</div>
+              <div class="sub" id="modeLabel">Countdown</div>
+            </div>
+          </div>
+
+          <div class="controls">
+            <button class="btn primary" id="start">Start</button>
+            <button class="btn" id="pause">Pause</button>
+            <button class="btn" id="reset">Reset</button>
+            <button class="btn" id="lap" title="Lap (stopwatch)">Lap</button>
+          </div>
+          <div style="margin-top:10px;width:100%;display:flex;justify-content:center;gap:12px">
+            <div class="muted">Keyboard: <strong>Space</strong>=Start/Pause &nbsp; <strong>R</strong>=Reset</div>
+          </div>
+        </div>
+
+      </div>
+
+      <aside class="right">
+        <div class="panel section">
+          <label for="hours">Hours / Minutes / Seconds</label>
+          <div style="display:flex;gap:8px">
+            <input id="hours" type="number" min="0" max="99" placeholder="0">
+            <input id="minutes" type="number" min="0" max="59" placeholder="25">
+            <input id="seconds" type="number" min="0" max="59" placeholder="0">
+          </div>
+        </div>
+
+        <div class="panel section">
+          <label>Presets</label>
+          <div class="preset-list" id="presets"></div>
+        </div>
+
+        <div class="panel section">
+          <label>Themes</label>
+          <div class="theme-row">
+            <div class="chip" data-theme="neon">Neon</div>
+            <div class="chip" data-theme="glass">Glass</div>
+            <div class="chip" data-theme="minimal">Minimal</div>
+            <div class="chip" data-theme="retro">Retro</div>
+          </div>
+        </div>
+
+        <div class="panel section">
+          <label>Pomodoro Settings</label>
+          <div style="display:flex;gap:8px">
+            <input id="pWork" type="number" min="1" max="120" value="25"> <input id="pBreak" type="number" min="1" max="60" value="5">
+          </div>
+        </div>
+
+        <div class="footer">Made with ❤️ — PulseTimer<br><small style="opacity:0.7">Hit <strong>Space</strong> to start/pause, Save presets to localStorage</small></div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    // Tiny helper functions
+    const $ = s => document.querySelector(s);
+    const $$ = s => document.querySelectorAll(s);
+
+    // Elements
+    const timeEl = $('#time');
+    const modeLabel = $('#modeLabel');
+    const startBtn = $('#start');
+    const pauseBtn = $('#pause');
+    const resetBtn = $('#reset');
+    const lapBtn = $('#lap');
+    const stroke = document.querySelector('.stroke');
+    const hoursI = $('#hours');
+    const minutesI = $('#minutes');
+    const secondsI = $('#seconds');
+    const presetsList = $('#presets');
+    const savePresetBtn = $('#savePreset');
+    const themeChips = $$('.chip');
+    const toggleThemeBtn = $('#toggleTheme');
+    const speedSel = $('#speed');
+
+    // State
+    let mode = 'countdown';
+    let running = false;
+    let rafId = null;
+    let startTs = null;
+    let elapsed = 0; // seconds
+    let target = 0; // seconds for countdown
+    let totalForRing = 1; // for progress
+    let laps = [];
+    let themeCycle = ['neon','glass','minimal','retro'];
+
+    // Load presets
+    function loadPresets(){
+      const raw = localStorage.getItem('pulse_presets');
+      let arr = raw? JSON.parse(raw): [];
+      presetsList.innerHTML='';
+      if(arr.length===0){ presetsList.innerHTML='<div class="muted">No presets yet — save one!</div>'; return }
+      arr.forEach((p, i)=>{
+        const el = document.createElement('div'); el.className='preset';
+        el.innerHTML = `<div>${p.name} <small class="muted">(${p.h}h ${p.m}m ${p.s}s)</small></div><div style="display:flex;gap:8px"><button class='btn' data-load='${i}'>Load</button><button class='btn' data-del='${i}'>Del</button></div>`;
+        presetsList.appendChild(el);
+      })
+    }
+    loadPresets();
+
+    // Save preset
+    savePresetBtn.addEventListener('click', ()=>{
+      const h = Number(hoursI.value)||0; const m = Number(minutesI.value)||0; const s = Number(secondsI.value)||0;
+      const name = prompt('Preset name','My Preset')||'Preset';
+      const raw = localStorage.getItem('pulse_presets');
+      const arr = raw? JSON.parse(raw): [];
+      arr.push({name,h,m,s});
+      localStorage.setItem('pulse_presets', JSON.stringify(arr));
+      loadPresets();
+    })
+
+    // Preset load / delete
+    presetsList.addEventListener('click', e=>{
+      if(e.target.dataset.load){
+        const idx = Number(e.target.dataset.load);
+        const arr = JSON.parse(localStorage.getItem('pulse_presets')||'[]');
+        const p = arr[idx]; if(!p) return;
+        hoursI.value=p.h; minutesI.value=p.m; secondsI.value=p.s;
+      }
+      if(e.target.dataset.del){
+        const idx = Number(e.target.dataset.del);
+        const arr = JSON.parse(localStorage.getItem('pulse_presets')||'[]'); arr.splice(idx,1);
+        localStorage.setItem('pulse_presets', JSON.stringify(arr)); loadPresets();
+      }
+    })
+
+    // Mode buttons
+    $$('.mode-btn').forEach(btn=>btn.addEventListener('click', ()=>{
+      $$('.mode-btn').forEach(b=>b.classList.remove('primary'));
+      btn.classList.add('primary');
+      mode = btn.dataset.mode; modeLabel.textContent = btn.textContent;
+      reset();
+    }))
+
+    // Theme chips
+    themeChips.forEach(c=>c.addEventListener('click', ()=>{ document.body.setAttribute('data-theme', c.dataset.theme); }));
+    // simple toggle button cycles themes
+    toggleThemeBtn.addEventListener('click', ()=>{
+      const cur = document.body.getAttribute('data-theme');
+      const idx = themeCycle.indexOf(cur); document.body.setAttribute('data-theme', themeCycle[(idx+1)%themeCycle.length]);
+    })
+
+    // Timer math helpers
+    function toHMS(s){ s = Math.max(0, Math.round(s)); const h = Math.floor(s/3600); const m = Math.floor((s%3600)/60); const ss = s%60; return [h,m,ss].map(x=>String(x).padStart(2,'0')).join(':') }
+    function secondsFromInputs(){ const h = Number(hoursI.value)||0; const m = Number(minutesI.value)||0; const s = Number(secondsI.value)||0; return h*3600 + m*60 + s }
+
+    // Ring handling
+    function setRing(progress){ // progress 0..1
+      const circumference = 2*Math.PI*44; const offset = circumference*(1-progress);
+      stroke.style.strokeDashoffset = offset;
+    }
+
+    // Audio: tiny beep via WebAudio
+    function beep(){ try{ const ctx = new (window.AudioContext||window.webkitAudioContext)(); const o = ctx.createOscillator(); const g = ctx.createGain(); o.type='sine'; o.frequency.value=880; g.gain.value=0.0001; o.connect(g); g.connect(ctx.destination); o.start(); g.gain.exponentialRampToValueAtTime(0.08, ctx.currentTime+0.02); g.gain.exponentialRampToValueAtTime(0.00001, ctx.currentTime+0.5); o.stop(ctx.currentTime+0.6);}catch(e){} }
+
+    // Core timer functions
+    function start(){ if(running) return; running = true; startBtn.textContent='Running'; startTs = performance.now()/1000 - elapsed; rafTick(); }
+    function pause(){ if(!running) return; running=false; startBtn.textContent='Start'; cancelAnimationFrame(rafId); }
+    function reset(){ running=false; cancelAnimationFrame(rafId); elapsed=0; startTs=null; laps=[]; updateDisplay(); startBtn.textContent='Start'; }
+
+    function rafTick(){ const speed = Number(speedSel.value)||1; const now = performance.now()/1000; elapsed = (now - startTs)*speed;
+      if(mode==='stopwatch'){
+        updateDisplay(); rafId = requestAnimationFrame(rafTick);
+      }else if(mode==='countdown'){
+        const remain = Math.max(0, target - Math.floor(elapsed)); updateDisplay(remain);
+        const progress = Math.min(1, elapsed/totalForRing);
+        setRing(progress);
+        if(remain<=0){ running=false; startBtn.textContent='Start'; beep(); cancelAnimationFrame(rafId); }
+        else rafId = requestAnimationFrame(rafTick);
+      }else if(mode==='pomodoro'){
+        // Pomodoro alternates work/break
+        const cycle = pWork*60 + pBreak*60;
+        const pos = Math.floor(elapsed) % cycle;
+        let inWork = pos < pWork*60; let localRemain = inWork ? (pWork*60 - pos) : (cycle - pos);
+        modeLabel.textContent = inWork ? `Work • ${pWork}m` : `Break • ${pBreak}m`;
+        updateDisplay(localRemain);
+        setRing(1 - (localRemain / (inWork? pWork*60 : pBreak*60)));
+        if(localRemain===0){ beep(); }
+        rafId = requestAnimationFrame(rafTick);
+      }
+    }
+
+    function updateDisplay(override){
+      if(mode==='stopwatch'){
+        timeEl.textContent = toHMS(Math.floor(elapsed));
+        modeLabel.textContent = 'Stopwatch';
+      }else if(mode==='countdown'){
+        const remain = typeof override==='number'? override : Math.max(0, target - Math.floor(elapsed));
+        timeEl.textContent = toHMS(remain);
+      }else if(mode==='pomodoro'){
+        // handled in rafTick
+      }
+    }
+
+    startBtn.addEventListener('click', ()=>{
+      if(mode==='countdown'){
+        target = secondsFromInputs(); totalForRing = Math.max(1, target); if(target<=0){ alert('Set a duration first'); return }
+      }else if(mode==='pomodoro'){
+        // use pWork/pBreak
+        pWork = Number($('#pWork').value)||25; pBreak = Number($('#pBreak').value)||5;
+      }
+      start();
+    })
+    pauseBtn.addEventListener('click', pause);
+    resetBtn.addEventListener('click', ()=>{ reset(); });
+
+    lapBtn.addEventListener('click', ()=>{
+      if(mode!=='stopwatch') return; laps.push(Math.floor(elapsed)); console.log('laps',laps);
+    })
+
+    // keyboard
+    window.addEventListener('keydown', e=>{
+      if(e.code==='Space'){ e.preventDefault(); if(running) pause(); else start(); }
+      if(e.key.toLowerCase()==='r'){ reset(); }
+      if(e.key.toLowerCase()==='s'){ // switch mode
+        const order=['countdown','stopwatch','pomodoro']; const idx = order.indexOf(mode); const next = order[(idx+1)%order.length]; document.querySelector(`.mode-btn[data-mode='${next}']`).click();
+      }
+    })
+
+    // initialize ring stroke dasharray
+    (function init(){ const circumference = 2*Math.PI*44; stroke.style.strokeDasharray = circumference; stroke.style.strokeDashoffset = 0; setRing(0); updateDisplay(0); })();
+
+    // load last theme from localStorage
+    const savedTheme = localStorage.getItem('pulse_theme'); if(savedTheme) document.body.setAttribute('data-theme', savedTheme);
+    // persist theme
+    document.body.addEventListener('click', e=>{ if(e.target.classList.contains('chip')){ localStorage.setItem('pulse_theme', e.target.dataset.theme); } if(e.target.id==='toggleTheme'){ localStorage.setItem('pulse_theme', document.body.getAttribute('data-theme')); } })
+
+    // Small UX: fill inputs when switching to countdown
+    $$('.mode-btn').forEach(b=>b.addEventListener('click', ()=>{
+      if(b.dataset.mode==='countdown'){
+        hoursI.placeholder='0'; minutesI.placeholder='25'; secondsI.placeholder='0';
+      }
+    }))
+
+    // accessibility: focus styles
+    document.addEventListener('keydown', e=>{ if(e.key==='Tab') document.body.classList.add('show-focus'); })
+
+    // Provide initial pomodoro values
+    let pWork = Number($('#pWork').value)||25; let pBreak = Number($('#pBreak').value)||5;
+
+  </script>
+</body>
+</html>
